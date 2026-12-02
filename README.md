@@ -95,7 +95,7 @@ instrument settings unless noted:
 | Snare groove incl. ghost notes to −30 dB, hi-hat bleed | 1.000 | 1.000 | 0.015 ms |
 | Kick 16ths @ 190 BPM + 47 ms bursts | 1.000 | 1.000 | 0.069 ms |
 | Rack-tom fill, floor-tom bleed, with floor mic as sidechain | 1.000 | 1.000 | 0.051 ms |
-| (same, no sidechain) | 0.889 | 1.000 | 0.051 ms |
+| (same, no sidechain) | 0.83–0.89 | 1.000 | 0.051 ms |
 | Snare with crashes (−6 dB) and open hats | 1.000 | 0.938 | 0.76 ms |
 | Kick with −10 dB snare bleed + snare mic sidechain | 1.000 | 1.000 | 0.060 ms |
 | Room mic, snare (room-mic settings) | 0.842 | 1.000 | 0.13 ms |

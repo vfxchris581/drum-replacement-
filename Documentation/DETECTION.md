@@ -75,6 +75,6 @@ CI on every push. Current results are in the README.
 * A snare masked by a crash only ~6 dB quieter than it in the snare mic can be missed at default
   sensitivity (1 of 16 in the test). Raise *Sensitivity* slightly if your snare mic hears a lot of cymbal.
 * Toms bleeding into each other look identical to real tom hits; route the neighbouring tom's mic to
-  the sidechain for clean results (100 % in the test vs 89 % without).
+  the sidechain for clean results (100 % precision in the test vs 83–89 % without).
 * Room / overhead mics contain every drum at similar levels; detection there works (100 % recall,
   84 % precision in the test) but close mics are preferred for triggering.
