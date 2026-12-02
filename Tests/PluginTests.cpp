@@ -221,7 +221,14 @@ static void testEditorOpens()
     std::printf ("[ RUN  ] editor: create, lay out, destroy\n");
     const int before = failures;
     DrumReplacerProcessor p;
+    p.setPlayConfigDetails (2, 2, 44100.0, 512);
     p.prepareToPlay (44100.0, 512);
+    waitForLayers (p, 3);
+    // play a snare take through it so the hit display shows real detections
+    auto rec = dretest::snareDynamics (44100.0);
+    rec.main.resize ((size_t) (44100 * 3.4));
+    runThrough<float> (p, rec.main, 512);
+    p.updateUiState();
     {
         std::unique_ptr<AudioProcessorEditor> ed (p.createEditor());
         EXPECT (ed != nullptr, "editor");

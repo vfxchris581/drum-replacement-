@@ -140,7 +140,9 @@ void DrumReplacerProcessor::process (AudioBuffer<Sample>& buffer, MidiBuffer& mi
 
 // ---- message thread ----------------------------------------------------------------------
 
-void DrumReplacerProcessor::timerCallback()
+void DrumReplacerProcessor::timerCallback() { updateUiState(); }
+
+void DrumReplacerProcessor::updateUiState()
 {
     engine.collectGarbage();
 

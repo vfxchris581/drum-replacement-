@@ -67,6 +67,7 @@ public:
     bool isSidechainActive() const { return sidechainActive.load(); }
 
     // Analysis (message thread)
+    void updateUiState();                       // drains engine queues (timer; public for tests)
     juce::String alignLayerPhase (int layer);   // returns a status message
     juce::String learnFocus();
     juce::String learnVelocity();

@@ -32,8 +32,9 @@ public:
     void resized() override
     {
         auto r = getLocalBounds();
-        const int size = juce::jmin (r.getWidth(), r.getHeight() - 14, 92);
-        r = r.withSizeKeepingCentre (juce::jmax (size, 64), size + 14);
+        // use the full column width; keep the knob roughly square (+ value box)
+        const int h = juce::jmin (r.getHeight(), r.getWidth() + 30, 120);
+        r = r.withSizeKeepingCentre (r.getWidth(), h);
         label.setBounds (r.removeFromTop (14));
         slider.setBounds (r);
     }
