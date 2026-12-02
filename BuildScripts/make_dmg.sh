@@ -25,12 +25,13 @@ cp -R "$APP" "$ROOT/Applications/"
 
 pkgbuild --analyze --root "$ROOT" "$WORK/components.plist"
 # never relocate bundles to an older copy somewhere else on disk
-/usr/libexec/PlistBuddy -c "Print" "$WORK/components.plist" >/dev/null
 i=0
 while /usr/libexec/PlistBuddy -c "Print :$i" "$WORK/components.plist" >/dev/null 2>&1; do
-  /usr/libexec/PlistBuddy -c "Set :$i:BundleIsRelocatable false" "$WORK/components.plist"
+  /usr/libexec/PlistBuddy -c "Delete :$i:BundleIsRelocatable" "$WORK/components.plist" >/dev/null 2>&1 || true
+  /usr/libexec/PlistBuddy -c "Add :$i:BundleIsRelocatable bool false" "$WORK/components.plist"
   i=$((i + 1))
 done
+echo "component plist: $i bundles marked non-relocatable"
 
 pkgbuild --root "$ROOT" --component-plist "$WORK/components.plist" --install-location / \
   --identifier com.vfxchris581.drumreplacer.pkg --version "${VER#dev-}" "$WORK/DrumReplacer-component.pkg"
