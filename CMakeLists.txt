@@ -113,6 +113,14 @@ target_compile_definitions(DrumReplacer PUBLIC
     JUCE_STRICT_REFCOUNTEDPOINTER=1
     JUCE_MODAL_LOOPS_PERMITTED=0)
 
+# Minimal Linux build (no X11 extension / ALSA headers) used to compile and run the
+# headless plugin tests on build servers without GUI development packages.
+option(DRE_LINUX_MINIMAL "Disable optional X11 extensions and ALSA (Linux CI only)" OFF)
+if(DRE_LINUX_MINIMAL)
+    target_compile_definitions(DrumReplacer PUBLIC JUCE_USE_XRANDR=0 JUCE_USE_XINERAMA=0 JUCE_USE_XSHM=0
+        JUCE_USE_XRENDER=0 JUCE_USE_XCURSOR=0 JUCE_ALSA=0 JUCE_JACK=0)
+endif()
+
 target_link_libraries(DrumReplacer
     PRIVATE
         dre_core
@@ -128,7 +136,9 @@ target_link_libraries(DrumReplacer
 if(DRE_BUILD_TESTS)
     juce_add_console_app(PluginTests PRODUCT_NAME "PluginTests")
     target_sources(PluginTests PRIVATE Tests/PluginTests.cpp)
-    target_compile_definitions(PluginTests PRIVATE JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0 JUCE_DISPLAY_SPLASH_SCREEN=0)
-    target_link_libraries(PluginTests PRIVATE DrumReplacer_SharedCode juce::juce_recommended_config_flags)
+    # reuse the plugin's exact JUCE configuration (module headers + config macros)
+    target_include_directories(PluginTests PRIVATE $<TARGET_PROPERTY:DrumReplacer,INCLUDE_DIRECTORIES>)
+    target_compile_definitions(PluginTests PRIVATE $<TARGET_PROPERTY:DrumReplacer,COMPILE_DEFINITIONS>)
+    target_link_libraries(PluginTests PRIVATE DrumReplacer dre_core juce::juce_recommended_config_flags)
     add_test(NAME plugin COMMAND PluginTests)
 endif()

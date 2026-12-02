@@ -2,9 +2,9 @@
 
 ## tci2wav — https://github.com/AidanScroggins/tci2wav
 
-The decoder in `core/TciDecoder.cpp` is a C++ port of tci2wav's `web/decode.js`,
+The decoder in `TCI/TciDecoder.cpp` is a C++ port of tci2wav's `web/decode.js`,
 `web/solve.js`, `web/stereo.js` and `web/export.js`. Those files are vendored unchanged
-in `tests/parity/reference/` as the test oracle.
+in `Tests/tci_parity/reference/` as the test oracle.
 
 ```
 MIT License
@@ -34,3 +34,10 @@ SOFTWARE.
 
 The desktop app and CLI are built with JUCE 8 (downloaded at build time), used under the
 AGPLv3 / JUCE licence terms. See https://juce.com/legal/juce-8-licence/.
+
+## JUCE — https://juce.com
+
+The plugin and standalone application are built with JUCE 8 (downloaded at build time, not
+vendored). JUCE is dual licensed under the AGPLv3 and the JUCE licence; distribution of binaries
+must comply with one of them. JUCE includes the Steinberg VST3 SDK, which is subject to its own
+licence terms.

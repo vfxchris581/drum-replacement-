@@ -512,7 +512,7 @@ void ReplacerEngine::processChunk (Sample* const* io, int numChannels, int n, co
     for (int i = 0; i < n; ++i)
     {
         const float m = mono[(size_t) i];
-        if (accCount == 0) { acc.minV = acc.maxV = m; }
+        if (accCount == 0) { acc.minV = acc.maxV = m; acc.start = position + i; }
         acc.minV = std::min (acc.minV, m);
         acc.maxV = std::max (acc.maxV, m);
         if (++accCount >= kDisplayDecimation)

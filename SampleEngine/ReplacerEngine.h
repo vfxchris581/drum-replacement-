@@ -76,6 +76,7 @@ struct EngineParams
 struct DisplayFrame          // one per kDisplayDecimation input samples
 {
     float minV = 0, maxV = 0, envDb = -160, thrDb = -160;
+    int64_t start = 0;       // input-timeline sample index of the frame's first sample
 };
 
 struct HitEvent              // for the UI; times are in the input timeline

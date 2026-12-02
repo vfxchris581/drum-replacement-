@@ -1,0 +1,158 @@
+name: Build
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+env:
+  JUCE_TAG: 8.0.4
+
+jobs:
+  # ---------------------------------------------------------------------------------
+  # Linux: all DSP / detection tests, TCI parity against the reference decoder,
+  # headless plugin tests (state, presets, processing), editor screenshots.
+  # ---------------------------------------------------------------------------------
+  tests:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+      - name: Install dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libasound2-dev libx11-dev libxrandr-dev libxinerama-dev libxcursor-dev \
+            libxext-dev libxrender-dev libfreetype6-dev libfontconfig1-dev zlib1g-dev xvfb
+      - name: Configure & build (plugin + tests)
+        run: |
+          cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
+          cmake --build build -j 4
+      - name: Core tests (detection accuracy, engine, samples)
+        run: ./build/dre_tests
+      - name: TCI decoder parity (12 randomised fixture sets) + TCI loading
+        run: |
+          for seed in 1 2 3 4 5 6 7 8 9 10 11 12; do
+            rm -rf build/fixtures
+            TCI_SEED=$seed node Tests/tci_parity/make_fixtures.cjs build/fixtures > /dev/null
+            ./build/tci_parity_test build/fixtures
+            ./build/tci_load_test build/fixtures
+          done
+      - name: Plugin tests (processor, state, presets, editor)
+        run: DRE_TEST_EDITOR=1 xvfb-run -a ./build/PluginTests_artefacts/Release/PluginTests
+      - name: Test recordings
+        run: ./build/make_test_recordings TestRecordings
+      - uses: actions/upload-artifact@v4
+        with:
+          name: test-recordings-and-screenshots
+          path: |
+            TestRecordings/
+            editor_tab*.png
+
+  # ---------------------------------------------------------------------------------
+  # macOS universal (Apple Silicon + Intel): VST3 + Standalone, pluginval, DMG.
+  # ---------------------------------------------------------------------------------
+  macos:
+    needs: tests
+    runs-on: macos-14
+    steps:
+      - uses: actions/checkout@v5
+      - name: Version
+        run: |
+          if [[ "$GITHUB_REF" == refs/tags/v* ]]; then echo "VER=${GITHUB_REF_NAME#v}" >> $GITHUB_ENV; else echo "VER=dev-${GITHUB_SHA::7}" >> $GITHUB_ENV; fi
+      - name: Configure & build (arm64 + x86_64)
+        run: |
+          cmake -S . -B build -G Xcode
+          cmake --build build --config Release --target DrumReplacer_VST3 DrumReplacer_Standalone dre_tests PluginTests -- -quiet
+      - name: Tests
+        run: |
+          ./build/Release/dre_tests
+          ./build/PluginTests_artefacts/Release/PluginTests
+      - name: Check architectures
+        run: |
+          lipo -info "build/DrumReplacer_artefacts/Release/VST3/Drum Replacer.vst3/Contents/MacOS/Drum Replacer"
+          lipo -info "build/DrumReplacer_artefacts/Release/Standalone/Drum Replacer.app/Contents/MacOS/Drum Replacer"
+      - name: Validate VST3 with pluginval
+        run: |
+          curl -sSL -o pluginval.zip https://github.com/Tracktion/pluginval/releases/latest/download/pluginval_macOS.zip
+          unzip -q pluginval.zip
+          codesign --force --deep --sign - "build/DrumReplacer_artefacts/Release/VST3/Drum Replacer.vst3"
+          ./pluginval.app/Contents/MacOS/pluginval --strictness-level 5 --validate-in-process --timeout-ms 600000 \
+            --validate "build/DrumReplacer_artefacts/Release/VST3/Drum Replacer.vst3"
+      - name: Package DMG (installer .pkg + manual install files)
+        run: bash BuildScripts/make_dmg.sh build/DrumReplacer_artefacts/Release "$VER"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: DrumReplacer-mac
+          path: Drum-Replacer-*-mac.dmg
+
+  # ---------------------------------------------------------------------------------
+  # Windows 10/11 x64: VST3 + Standalone, pluginval, Inno Setup installer.
+  # ---------------------------------------------------------------------------------
+  windows:
+    needs: tests
+    runs-on: windows-2022
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v5
+      - name: Version
+        run: |
+          if [[ "$GITHUB_REF" == refs/tags/v* ]]; then echo "VER=${GITHUB_REF_NAME#v}" >> $GITHUB_ENV; else echo "VER=dev-${GITHUB_SHA::7}" >> $GITHUB_ENV; fi
+      - name: Configure & build (x64)
+        run: |
+          cmake -S . -B build -A x64
+          cmake --build build --config Release --target DrumReplacer_VST3 DrumReplacer_Standalone dre_tests PluginTests -- -m -v:minimal
+      - name: Tests
+        run: |
+          ./build/Release/dre_tests.exe
+          ./build/PluginTests_artefacts/Release/PluginTests.exe
+      - name: Validate VST3 with pluginval
+        shell: pwsh
+        run: |
+          Invoke-WebRequest -Uri https://github.com/Tracktion/pluginval/releases/latest/download/pluginval_Windows.zip -OutFile pluginval.zip
+          Expand-Archive pluginval.zip -DestinationPath pluginval
+          ./pluginval/pluginval.exe --strictness-level 5 --validate-in-process --timeout-ms 600000 --validate "build/DrumReplacer_artefacts/Release/VST3/Drum Replacer.vst3"
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+      - name: Stage
+        run: |
+          mkdir -p stage
+          cp -r "build/DrumReplacer_artefacts/Release/VST3/Drum Replacer.vst3" stage/
+          cp "build/DrumReplacer_artefacts/Release/Standalone/Drum Replacer.exe" stage/
+          cp README.md LICENSE THIRD_PARTY_NOTICES.md stage/
+      - name: Build installer (Inno Setup)
+        run: |
+          if ! command -v iscc >/dev/null 2>&1 && [ ! -f "/c/Program Files (x86)/Inno Setup 6/ISCC.exe" ]; then
+            choco install innosetup -y --no-progress
+          fi
+          ISCC="/c/Program Files (x86)/Inno Setup 6/ISCC.exe"
+          [ -f "$ISCC" ] || ISCC=iscc
+          "$ISCC" //DAppVersion="$VER" //DSrcDir="$(cygpath -w "$PWD/stage")" //DOutDir="$(cygpath -w "$PWD/out")" BuildScripts/windows.iss
+      - name: Portable zip
+        shell: pwsh
+        run: Compress-Archive -Path stage/* -DestinationPath "out/Drum-Replacer-$env:VER-windows-portable.zip"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: DrumReplacer-windows
+          path: out/*
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [macos, windows]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+      - uses: softprops/action-gh-release@v2
+        with:
+          files: dist/*
+          generate_release_notes: true
