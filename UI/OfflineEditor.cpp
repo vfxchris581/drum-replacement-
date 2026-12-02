@@ -344,7 +344,7 @@ void OfflineEditor::render (bool thenPlay, const File& exportTo)
 void OfflineEditor::exportMidi (const File& f)
 {
     MidiMessageSequence seq;
-    const int note = proc.state.getRawParameterValue (ids::midiOutNote)->load();
+    const int note = (int) proc.state.getRawParameterValue (ids::midiOutNote)->load();
     const double ticksPerSecond = 960.0 * 2.0; // 960 PPQ at 120 BPM
     for (auto& h : hits)
     {
