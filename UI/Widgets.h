@@ -14,12 +14,13 @@ public:
     Knob (APVTS& s, const juce::String& paramId, const juce::String& title)
     {
         slider.setSliderStyle (juce::Slider::RotaryHorizontalVerticalDrag);
-        slider.setTextBoxStyle (juce::Slider::TextBoxBelow, false, 70, 15);
+        slider.setTextBoxStyle (juce::Slider::TextBoxBelow, false, 60, 15);
         slider.setColour (juce::Slider::textBoxTextColourId, colours::text);
         label.setText (title, juce::dontSendNotification);
         label.setJustificationType (juce::Justification::centred);
         label.setFont (juce::FontOptions (11.5f));
         label.setColour (juce::Label::textColourId, colours::textDim);
+        label.setMinimumHorizontalScale (0.55f);
         addAndMakeVisible (slider);
         addAndMakeVisible (label);
         attachment = std::make_unique<APVTS::SliderAttachment> (s, paramId, slider);
@@ -35,6 +36,8 @@ public:
         // use the full column width; keep the knob roughly square (+ value box)
         const int h = juce::jmin (r.getHeight(), r.getWidth() + 30, 120);
         r = r.withSizeKeepingCentre (r.getWidth(), h);
+        // value box never wider than the column, so neighbours cannot overlap
+        slider.setTextBoxStyle (juce::Slider::TextBoxBelow, false, juce::jmax (30, r.getWidth() - 2), 15);
         label.setBounds (r.removeFromTop (14));
         slider.setBounds (r);
     }

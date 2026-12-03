@@ -232,7 +232,9 @@ static void testEditorOpens()
     {
         std::unique_ptr<AudioProcessorEditor> ed (p.createEditor());
         EXPECT (ed != nullptr, "editor");
-        ed->setSize (1400, 900);
+        const int W = SystemStats::getEnvironmentVariable ("DRE_EDITOR_W", "1400").getIntValue();
+        const int H = SystemStats::getEnvironmentVariable ("DRE_EDITOR_H", "900").getIntValue();
+        ed->setSize (W, H);
         TabbedComponent* tabs = nullptr;
         std::function<void (Component&)> find = [&] (Component& c)
         {
@@ -247,7 +249,7 @@ static void testEditorOpens()
         for (int t = 0; tabs != nullptr && t < tabs->getNumTabs(); ++t)
         {
             tabs->setCurrentTabIndex (t);
-            Image img (Image::ARGB, 1400, 900, true);
+            Image img (Image::ARGB, W, H, true);
             Graphics g (img);
             ed->paintEntireComponent (g, false);
             const auto out = File::getCurrentWorkingDirectory().getChildFile ("editor_tab" + String (t) + ".png");
@@ -259,6 +261,29 @@ static void testEditorOpens()
     std::printf ("[ %s ]\n", failures != before ? "FAIL" : " OK ");
 }
 
+static void testTciThroughJuce()
+{
+    const auto dir = SystemStats::getEnvironmentVariable ("DRE_TCI_FIXTURES", {});
+    if (dir.isEmpty()) return;
+    std::printf ("[ RUN  ] layer model: TCI loading through the plugin's JUCE inflate\n");
+    const int before = failures;
+    int files = 0, ok = 0;
+    for (auto& f : File (dir).findChildFiles (File::findFiles, true, "*.tci"))
+    {
+        ++files;
+        StringArray w;
+        const auto s = LayerModel::loadFile (f, 44100.0, w);
+        const bool expectUnrecognised = f.getFileName().startsWith ("garbage");
+        const bool unrecognised = w.joinIntoString (" ").contains ("not recognised");
+        const bool good = expectUnrecognised ? unrecognised : ! unrecognised;
+        ok += good;
+        if (! good) std::printf ("    %s: %s\n", f.getFileName().toRawUTF8(), w.joinIntoString ("; ").toRawUTF8());
+    }
+    std::printf ("    %d / %d TCI files recognised\n", ok, files);
+    EXPECT (files > 0 && ok == files, String (ok) + "/" + String (files));
+    std::printf ("[ %s ]\n", failures != before ? "FAIL" : " OK ");
+}
+
 int main()
 {
     ScopedJuceInitialiser_GUI juce;
@@ -267,6 +292,7 @@ int main()
     testStateRoundTrip();
     testPresetsAndWavLayers();
     testEditorOpens();
+    testTciThroughJuce();
     std::printf ("\nplugin tests: %d checks, %d failures\n", checks, failures);
     return failures == 0 ? 0 : 1;
 }

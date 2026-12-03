@@ -27,6 +27,7 @@ public:
     void drawButtonBackground (juce::Graphics&, juce::Button&, const juce::Colour&, bool highlighted, bool down) override;
     juce::Font getTextButtonFont (juce::TextButton&, int h) override;
     juce::Font getLabelFont (juce::Label&) override;
+    juce::Label* createSliderTextBox (juce::Slider&) override;
 };
 
 // Titled panel background.

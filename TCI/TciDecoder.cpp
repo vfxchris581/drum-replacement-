@@ -342,28 +342,44 @@ const char* formatName (Format f)
     }
 }
 
-std::optional<std::vector<Wave>> parseV2 (const Bytes& u8, const InflateFn& inflate)
+// Inflates the V2 footer (zlib, or raw deflate after stripping the zlib wrapper)
+// starting at `zpos` and checks the "VC2!" magic.
+static bool inflateFooter (const Bytes& u8, size_t zpos, const InflateFn& inflate, Bytes& dec)
 {
-    if (u8.size() < 68 || ! inflate) return std::nullopt;
-    const size_t audioLen = le32 (u8, 64);
-    const size_t blobStart = std::min<size_t> (76, u8.size());
-    const size_t blobEnd = std::min<size_t> (76 + audioLen, u8.size());
-    const size_t footStart = blobEnd;
-    if (footStart + 8 > u8.size()) return std::nullopt;
-
-    const uint8_t* z = u8.data() + footStart + 8;
-    const size_t zn = u8.size() - footStart - 8;
-    Bytes dec;
+    if (zpos >= u8.size()) return false;
+    const uint8_t* z = u8.data() + zpos;
+    const size_t zn = u8.size() - zpos;
+    dec.clear();
     if (! inflate (z, zn, false, dec))
     {
         dec.clear();
         const uint8_t* r = z;
         size_t rn = zn;
         if (zn > 6 && z[0] == 0x78) { r = z + 2; rn = zn - 6; }
-        if (! inflate (r, rn, true, dec)) return std::nullopt;
+        if (! inflate (r, rn, true, dec)) return false;
     }
-    if (dec.size() < 4 || ! (dec[0] == 'V' && dec[1] == 'C' && dec[2] == '2' && dec[3] == '!'))
-        return std::nullopt;
+    return dec.size() >= 4 && dec[0] == 'V' && dec[1] == 'C' && dec[2] == '2' && dec[3] == '!';
+}
+
+std::optional<std::vector<Wave>> parseV2 (const Bytes& u8, const InflateFn& inflate)
+{
+    if (u8.size() < 68 || ! inflate) return std::nullopt;
+    const size_t audioLen = le32 (u8, 64);
+    const size_t blobStart = std::min<size_t> (76, u8.size());
+    size_t blobEnd = std::min<size_t> (76 + audioLen, u8.size());
+    Bytes dec;
+    bool found = blobEnd + 8 <= u8.size() && inflateFooter (u8, blobEnd + 8, inflate, dec);
+    if (! found)
+    {
+        // Fallback for files whose header length field does not point at the
+        // footer: scan backwards for a zlib stream that inflates to "VC2!".
+        for (size_t p = u8.size() - 2; p >= blobStart + 8; --p)
+        {
+            if (u8[p] != 0x78 || ((u8[p] << 8) | u8[p + 1]) % 31 != 0) continue;
+            if (inflateFooter (u8, p, inflate, dec)) { blobEnd = p - 8; found = true; break; }
+        }
+    }
+    if (! found) return std::nullopt;
     const std::string xml (dec.begin() + std::min<size_t> (8, dec.size()), dec.end());
     auto attrs = parseAttrs (xml);
     if (! attrs || attrs->count ("data_count") == 0 || (*attrs)["data_count"].empty()) return std::nullopt;

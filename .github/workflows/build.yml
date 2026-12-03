@@ -44,8 +44,10 @@ jobs:
             ./build/tci_parity_test build/fixtures
             ./build/tci_load_test build/fixtures
           done
-      - name: Plugin tests (processor, state, presets, editor)
-        run: DRE_TEST_EDITOR=1 xvfb-run -a ./build/PluginTests_artefacts/Release/PluginTests
+      - name: Plugin tests (processor, state, presets, editor, TCI via JUCE inflate)
+        run: |
+          rm -rf build/fixtures && TCI_SEED=7 node Tests/tci_parity/make_fixtures.cjs build/fixtures > /dev/null
+          DRE_TEST_EDITOR=1 DRE_TCI_FIXTURES=build/fixtures xvfb-run -a ./build/PluginTests_artefacts/Release/PluginTests
       - name: Test recordings
         run: ./build/make_test_recordings TestRecordings
       - uses: actions/upload-artifact@v4

@@ -105,6 +105,14 @@ void LookAndFeel::drawButtonBackground (Graphics& g, Button& b, const Colour& c,
 Font LookAndFeel::getTextButtonFont (TextButton&, int h) { return Font (FontOptions (jmin (13.5f, h * 0.55f))); }
 Font LookAndFeel::getLabelFont (Label& l) { return Font (FontOptions (l.getFont().getHeight() > 0 ? jmin (14.f, l.getFont().getHeight()) : 12.f)); }
 
+Label* LookAndFeel::createSliderTextBox (Slider& s)
+{
+    auto* l = LookAndFeel_V4::createSliderTextBox (s);
+    l->setFont (FontOptions (11.f));
+    l->setMinimumHorizontalScale (0.6f); // squeeze long values instead of spilling
+    return l;
+}
+
 void drawSection (Graphics& g, Rectangle<int> r, const String& title)
 {
     g.setColour (colours::panel);

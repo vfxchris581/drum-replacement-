@@ -76,8 +76,10 @@ std::vector<dre::SamplePtr> LayerModel::loadFile (const File& f, double targetRa
     {
         std::vector<uint8_t> v (bytes, bytes + mb.getSize());
         auto r = dre::loadTci (v, f.getFullPathName().toStdString(), juceInflate);
-        if (! r.recognised) warnings.add (f.getFileName() + ": not a recognised TCI file");
-        for (auto& w : r.warnings) warnings.add (f.getFileName() + ": " + String (w));
+        if (! r.recognised)
+            warnings.add (f.getFileName() + ": TCI layout not recognised (" + String ((int64) mb.getSize()) + " bytes, starts with "
+                          + String::toHexString (bytes, (int) jmin<size_t> (16, mb.getSize()), 1) + ")");
+        else for (auto& w : r.warnings) warnings.add (f.getFileName() + ": " + String (w));
         out = r.samples;
     }
     else
